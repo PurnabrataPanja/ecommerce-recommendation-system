@@ -35,7 +35,8 @@ def login_view(request):
 
         if user:
             login(request, user)
-            return redirect("home")
+            messages.success(request, "Logged in successfully")
+            return redirect("product_list")
         else:
             messages.error(request, "Invalid credentials")
             return redirect("login")
@@ -45,4 +46,4 @@ def login_view(request):
 
 def logout_view(request):
     logout(request)
-    return redirect("home")
+    return redirect("product_list")

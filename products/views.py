@@ -6,7 +6,20 @@ from urllib.parse import urlencode
 from .models import Product
 from recommendations.services.recommender import RecommenderService
 
-recommender_service = RecommenderService()
+recommender_service = None
+
+
+def get_recommender_service():
+    global recommender_service
+    if recommender_service is not None:
+        return recommender_service
+
+    try:
+        recommender_service = RecommenderService()
+    except Exception:
+        recommender_service = None
+
+    return recommender_service
 
 
 def product_list_view(request):
@@ -94,13 +107,50 @@ def product_list_view(request):
 def product_detail_view(request, pk):
     product = get_object_or_404(Product, pk=pk)
 
-    recommendations = recommender_service.get_recommendations(
-        product.name,
-        top_n=4
-    )
+    recommendations = []
+    service = get_recommender_service()
+    if service:
+        try:
+            recommendations = service.get_recommendations(
+                product.name,
+                top_n=4
+            )
+        except Exception:
+            recommendations = []
+
+    if not recommendations:
+        seen_ids = set()
+        recommendations = []
+
+        if product.category:
+            raw_category = product.category.strip()
+            category_recs = list(Product.objects.filter(
+                category__icontains=raw_category
+            ).exclude(pk=product.pk)[:4])
+            recommendations.extend(category_recs)
+            seen_ids.update([p.pk for p in category_recs])
+
+            if len(recommendations) < 4 and ">" in raw_category:
+                main_category = raw_category.split(">")[0].strip()
+                main_cat_recs = list(Product.objects.filter(
+                    category__icontains=main_category
+                ).exclude(pk=product.pk).exclude(pk__in=seen_ids)[:4 - len(recommendations)])
+                recommendations.extend(main_cat_recs)
+                seen_ids.update([p.pk for p in main_cat_recs])
+
+        if len(recommendations) < 4 and product.brand:
+            brand_recs = list(Product.objects.filter(
+                brand__iexact=product.brand
+            ).exclude(pk=product.pk).exclude(pk__in=seen_ids)[:4 - len(recommendations)])
+            recommendations.extend(brand_recs)
+            seen_ids.update([p.pk for p in brand_recs])
+
+        if len(recommendations) < 4:
+            generic_recs = list(Product.objects.exclude(pk=product.pk).exclude(pk__in=seen_ids)[:4 - len(recommendations)])
+            recommendations.extend(generic_recs)
 
     return render(request, "products/product_detail.html", {
         "product": product,
         "recommendations": recommendations,
-        "quantity_range": range(1, 6),  
+        "quantity_range": range(1, 6),
     })

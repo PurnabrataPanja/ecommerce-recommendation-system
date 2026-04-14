@@ -72,9 +72,11 @@ class RecommenderService:
 
         recommended_indices = similarity_scores[1: top_n + 1]
 
+        index_to_id = {idx: product_id for product_id, idx in self.id_to_index.items()}
         recommended_product_ids = [
-            list(self.id_to_index.keys())[i[0]]
+            index_to_id[i[0]]
             for i in recommended_indices
-            ]
+            if i[0] in index_to_id
+        ]
 
         return Product.objects.filter(id__in=recommended_product_ids)

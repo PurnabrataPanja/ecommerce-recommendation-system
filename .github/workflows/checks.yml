@@ -1,0 +1,43 @@
+name: Project checks
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: shopsmart
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:ci@localhost:5432/shopsmart
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: python -m pip install -r requirements-data.txt pip-audit
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test
+      - name: Smoke-test a clean catalog
+        run: |
+          python manage.py migrate --noinput
+          python manage.py seed_demo
+          python manage.py train_recommender
+          python manage.py shell -c "from recommendations.services.recommender import recommend_by_name; assert recommend_by_name('Ridge Daypack', 1)[0].name == 'Summit Daypack'"
+      - name: Check production settings and static assets
+        env:
+          DJANGO_SETTINGS_MODULE: config.production
+          ALLOWED_HOSTS: demo.example.org
+        run: |
+          export DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')"
+          python manage.py check --deploy --fail-level WARNING
+          python manage.py collectstatic --noinput
+      - run: python -m pip_audit -r requirements-data.txt

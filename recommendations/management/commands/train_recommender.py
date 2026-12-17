@@ -1,52 +1,44 @@
+import json
 import os
-import pickle
-import numpy as np
-from django.core.management.base import BaseCommand
-from products.models import Product
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
+
+from products.models import Product
 
 
 class Command(BaseCommand):
-    help = "Train recommendation model and save it"
+    help = "Build the top 20 TF-IDF neighbors for each catalog product."
 
-    def handle(self, *args, **kwargs):
+    def handle(self, *args, **options):
+        rows = list(Product.objects.order_by("pk").values_list(
+            "pk", "name", "brand", "category", "description"
+        ))
+        if not rows:
+            raise CommandError("Load products before training the index.")
+        documents = [" ".join(field or "" for field in row[1:]) for row in rows]
+        try:
+            vectors = TfidfVectorizer(stop_words="english").fit_transform(documents)
+        except ValueError as error:
+            raise CommandError(str(error)) from error
+        # TF-IDF rows have unit length, so their dot product is cosine similarity.
+        transpose = vectors.T.tocsr()
+        neighbors = {}
+        for i, row in enumerate(rows):
+            scores = (vectors[i] @ transpose).tocoo()
+            matches = sorted(zip(scores.col, scores.data), key=lambda pair: (-pair[1], pair[0]))
+            neighbors[row[0]] = [rows[j][0] for j, _ in matches if j != i][:20]
 
-        products = Product.objects.all()
-
-        if not products.exists():
-            self.stdout.write(self.style.ERROR("No products found in database."))
-            return
-
-        # Combine text fields
-        documents = []
-        product_ids = []
-
-        for product in products:
-            text = f"{product.name} {product.brand} {product.category} {product.description}"
-            documents.append(text)
-            product_ids.append(product.id)
-
-        # TF-IDF
-        vectorizer = TfidfVectorizer(stop_words="english")
-        tfidf_matrix = vectorizer.fit_transform(documents)
-
-        # Cosine Similarity
-        similarity_matrix = cosine_similarity(tfidf_matrix)
-
-        # Create ml_models folder
-        os.makedirs("recommendations/ml_models", exist_ok=True)
-
-        # Save vectorizer
-        with open("recommendations/ml_models/tfidf_vectorizer.pkl", "wb") as f:
-            pickle.dump(vectorizer, f)
-
-        # Save similarity matrix
-        with open("recommendations/ml_models/similarity_matrix.pkl", "wb") as f:
-            id_to_index = {pid: idx for idx, pid in enumerate(product_ids)}
-            pickle.dump({
-                "matrix": similarity_matrix,
-                "id_to_index": id_to_index
-            }, f)
-
-        self.stdout.write(self.style.SUCCESS("Recommender model trained successfully!"))
+        path = settings.RECOMMENDATION_INDEX
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(mode="w", dir=path.parent, delete=False, encoding="utf-8") as temp:
+            try:
+                json.dump(neighbors, temp, separators=(",", ":"))
+                temp.close()
+                os.replace(temp.name, path)
+            finally:
+                Path(temp.name).unlink(missing_ok=True)
+        self.stdout.write(self.style.SUCCESS(f"Indexed {len(rows)} products."))

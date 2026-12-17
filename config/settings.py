@@ -137,3 +137,4 @@ CSRF_COOKIE_SECURE = not DEBUG
 X_FRAME_OPTIONS = 'DENY'
 
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+RECOMMENDATION_INDEX = BASE_DIR / "recommendations" / "ml_models" / "neighbors.json"

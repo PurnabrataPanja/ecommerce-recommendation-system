@@ -19,4 +19,8 @@ Thumbs.db
 data/
 *.tsv
 
-recommendations/ml_models/*.pkl
+recommendations/ml_models/
+.pytest_cache/
+.venv/
+.env.*
+!.env.example

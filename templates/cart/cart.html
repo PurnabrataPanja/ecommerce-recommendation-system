@@ -14,11 +14,9 @@
 
                 <!-- IMAGE -->
                 <div class="col-md-2 text-center">
-                    <img src="{{ item.product.image_url|default:'' }}"
-                         class="img-fluid rounded"
-                         style="max-height:120px; object-fit:contain;"
-                         alt="{{ item.product.name }}"
-                         onerror="this.onerror=null; this.src='https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSJSulzHFd9nCoKCX0vDuRdTPgpiQSc-qJM6qj1Aq9saZ_gHz-ThBCy8Wg&s';">
+                    {% if item.product.image_url %}
+                    <img src="{{ item.product.image_url }}" class="img-fluid rounded" alt="{{ item.product.name }}">
+                    {% else %}<small>{{ item.product.category }}</small>{% endif %}
                 </div>
 
                 <!-- DETAILS -->
@@ -66,10 +64,9 @@
 
                 <!-- REMOVE -->
                 <div class="col-md-1 text-end">
-                    <a href="{% url 'remove_from_cart' item.product.id %}"
-                       class="text-danger text-decoration-none">
-                        Remove
-                    </a>
+                    <form method="post" action="{% url 'remove_from_cart' item.product.id %}">{% csrf_token %}
+                        <button class="btn btn-link text-danger">Remove</button>
+                    </form>
                 </div>
 
             </div>

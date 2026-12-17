@@ -1,6 +1,6 @@
 from django.shortcuts import render, redirect
-from django.contrib.auth.models import User
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import login, logout
+from django.views.decorators.http import require_POST
 from django.contrib import messages
 from .forms import CustomUserCreationForm, CustomAuthenticationForm
 
@@ -27,6 +27,7 @@ def login_view(request):
         if form.is_valid():
             user = form.get_user()
             login(request, user)
+            messages.success(request, "Logged in successfully")
             return redirect("home")
         else:
             messages.error(request, "Invalid username or password")
@@ -35,6 +36,7 @@ def login_view(request):
     return render(request, "accounts/login.html", {"form": form})
 
 
+@require_POST
 def logout_view(request):
     """Handle user logout."""
     logout(request)

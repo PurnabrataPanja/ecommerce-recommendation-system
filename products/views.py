@@ -1,3 +1,5 @@
+from django import forms
+from django.core.exceptions import ValidationError
 from django.shortcuts import render, get_object_or_404
 from django.db.models import Q, Case, When, IntegerField
 from django.core.paginator import Paginator
@@ -5,15 +7,7 @@ from django.core.cache import cache
 from urllib.parse import urlencode
 
 from .models import Product
-from recommendations.services.recommender import RecommenderService
-
-_recommender_service = None
-
-def get_recommender_service():
-    global _recommender_service
-    if _recommender_service is None:
-        _recommender_service = RecommenderService()
-    return _recommender_service
+from recommendations.services.recommender import recommend_product
 
 
 def _clean_categories():
@@ -53,24 +47,14 @@ def product_list_view(request):
         products = products.filter(category__icontains=selected_category)
 
     # PRICE FILTER
-    min_price = request.GET.get("min_price")
-    max_price = request.GET.get("max_price")
-
-    if min_price:
-        try:
-            min_price = float(min_price)
-            if min_price >= 0:
-                products = products.filter(price__gte=min_price)
-        except ValueError:
-            pass  # Ignore invalid input
-
-    if max_price:
-        try:
-            max_price = float(max_price)
-            if max_price >= 0:
-                products = products.filter(price__lte=max_price)
-        except ValueError:
-            pass  # Ignore invalid input
+    price_field = forms.DecimalField(min_value=0, max_digits=10, decimal_places=2)
+    for key, lookup in (("min_price", "price__gte"), ("max_price", "price__lte")):
+        if request.GET.get(key):
+            try:
+                value = price_field.clean(request.GET[key])
+            except ValidationError:
+                continue
+            products = products.filter(**{lookup: value})
 
     # PRIORITIZE PRODUCTS WITH IMAGES
     products = products.annotate(
@@ -118,14 +102,10 @@ def product_list_view(request):
 
 def product_detail_view(request, pk):
     product = get_object_or_404(Product, pk=pk)
-
-    recommendations = get_recommender_service().get_recommendations(
-        product.name,
-        top_n=4
-    )
+    recommendations = recommend_product(product, 4)
 
     return render(request, "products/product_detail.html", {
         "product": product,
         "recommendations": recommendations,
-        "quantity_range": range(1, 6),  
+        "quantity_range": range(1, 6),
     })

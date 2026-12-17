@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="container py-4">
+    <h1>My orders</h1>
+    <ul class="list-group">{% for order in orders %}
+        <li class="list-group-item"><a href="{% url 'payment_page' order.pk %}">Order #{{ order.pk }}</a>
+            &middot; {{ order.created_at|date:"M j, Y" }} &middot; ₹{{ order.total_amount }} &middot; {{ order.get_status_display }}</li>
+    {% empty %}<li class="list-group-item">Your orders will appear here after checkout.</li>{% endfor %}</ul>
+</section>
+{% endblock %}

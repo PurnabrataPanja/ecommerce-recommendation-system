@@ -1,59 +1,37 @@
-from .services.recommender import RecommenderService
-from django.shortcuts import render
+from django import forms
 from django.http import JsonResponse
+from django.shortcuts import render
+from django.views.decorators.http import require_GET
 
-_recommender_service = None
+from .services.recommender import recommend_by_name
 
-def get_recommender_service():
-    global _recommender_service
-    if _recommender_service is None:
-        _recommender_service = RecommenderService()
-    return _recommender_service
+
+class RecommendationForm(forms.Form):
+    product = forms.CharField(label="Product name", max_length=255)
+    top_n = forms.IntegerField(label="Number of results", min_value=1, max_value=20, initial=5)
 
 
 def recommend_view(request):
-    recommendations = []
-
+    form = RecommendationForm()
+    results = []
     if request.method == "POST":
-        product_name = request.POST.get("product_name")
-        try:
-            top_n = int(request.POST.get("top_n", 5))
-            top_n = max(1, min(top_n, 20))  # Limit between 1 and 20
-        except (ValueError, TypeError):
-            top_n = 5
-
-        recommendations = get_recommender_service().get_recommendations(product_name, top_n)
-
-    return render(request, "main.html", {"recommendations": recommendations})
-
-def recommend_api(request):
-
-    product_name = request.GET.get("product")
-    try:
-        top_n = int(request.GET.get("top_n", 5))
-        top_n = max(1, min(top_n, 20))  # Limit between 1 and 20
-    except (ValueError, TypeError):
-        top_n = 5
-
-    if not product_name:
-        return JsonResponse({"error": "Product name required"}, status=400)
-
-    recommendations = get_recommender_service().get_recommendations(product_name, top_n)
-
-    data = []
-
-    for product in recommendations:
-        data.append({
-            "id": product.id,
-            "name": product.name,
-            "brand": product.brand,
-            "category": product.category,
-            "rating": product.rating,
-            "image_url": product.image_url
+        form = RecommendationForm({
+            "product": request.POST.get("product", request.POST.get("product_name")),
+            "top_n": request.POST.get("top_n", 5),
         })
+        if form.is_valid():
+            results = recommend_by_name(form.cleaned_data["product"], form.cleaned_data["top_n"])
+    return render(request, "main.html", {"form": form, "recommendations": results})
 
-    return JsonResponse({
-        "query": product_name,
-        "count": len(data),
-        "results": data
-    })
+
+@require_GET
+def recommend_api(request):
+    form = RecommendationForm({"product": request.GET.get("product"), "top_n": request.GET.get("top_n", 5)})
+    if not form.is_valid():
+        return JsonResponse({"error": form.errors}, status=400)
+    name = form.cleaned_data["product"]
+    results = recommend_by_name(name, form.cleaned_data["top_n"])
+    fields = ("id", "name", "brand", "category", "rating", "image_url")
+    return JsonResponse({"query": name, "count": len(results), "results": [
+        {field: getattr(product, field) for field in fields} for product in results
+    ]})

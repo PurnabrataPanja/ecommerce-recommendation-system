@@ -100,9 +100,9 @@
                                 ⭐ {{ product.rating }}
                             </div>
 
-                            <a href="{% url 'add_to_cart' product.id %}" class="btn btn-outline-dark btn-sm w-100">
-                                Add to Cart
-                            </a>
+                            <form method="post" action="{% url 'add_to_cart' product.id %}">{% csrf_token %}
+                                <button class="btn btn-outline-dark btn-sm w-100">Add to Cart</button>
+                            </form>
 
                         </div>
 

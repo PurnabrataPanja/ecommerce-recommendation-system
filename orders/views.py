@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.views.decorators.http import require_POST
 from decimal import Decimal
 from cart.models import CartItem
 from .models import Order, OrderItem
@@ -34,39 +35,25 @@ def checkout_review(request):
         "cart_items": enriched_items,
         "total": total
     })
+
+
 @login_required
+@require_POST
 @transaction.atomic
 def confirm_order(request):
-
-    if request.method != "POST":
-        return redirect("checkout_review")
-
-    cart_items = CartItem.objects.select_related("product").filter(user=request.user)
-
-    if not cart_items.exists():
+    lines = list(CartItem.objects.select_for_update().select_related("product").filter(
+        user=request.user
+    ).order_by("pk"))
+    if not lines:
         return redirect("view_cart")
-
-    total = Decimal("0.00")
-
-    for item in cart_items:
-        total += item.product.price * item.quantity
-
-    order = Order.objects.create(
-    user=request.user,
-    total_amount=total,
-    status="PENDING"
-)
-    for item in cart_items:
-        OrderItem.objects.create(
-            order=order,
-            product=item.product,
-            quantity=item.quantity,
-            price=item.product.price
-        )
-
-    cart_items.delete()
-
-    return redirect("payment_page", order_id=order.id)
+    total = sum(line.product.price * line.quantity for line in lines)
+    order = Order.objects.create(user=request.user, total_amount=total)
+    OrderItem.objects.bulk_create([
+        OrderItem(order=order, product=line.product, quantity=line.quantity, price=line.product.price)
+        for line in lines
+    ])
+    CartItem.objects.filter(pk__in=[line.pk for line in lines]).delete()
+    return redirect("payment_page", order_id=order.pk)
 
 
 @login_required
@@ -94,9 +81,6 @@ def order_history(request):
     })
 
 
-
-
-
 @login_required
 def payment_page(request, order_id):
 
@@ -111,33 +95,18 @@ def payment_page(request, order_id):
 
 
 @login_required
+@require_POST
 @transaction.atomic
 def process_payment(request, order_id):
-
-    if request.method != "POST":
-        return HttpResponseBadRequest("Invalid request")
-
-    order = Order.objects.select_for_update().get(
-        id=order_id,
-        user=request.user
-    )
-
-    if order.status != "PENDING":
-        return redirect("order_success", order_id=order.id)
-
-    # 🔥 SECURITY ISSUE: Fake payment processing - anyone can POST success=true
-    # TODO: Replace with real payment gateway (Stripe, PayPal) with cryptographic verification
-    payment_result = request.POST.get("payment_result")
-
-    if payment_result == "success":
-        order.status = "COMPLETED"
-        order.save()
-        return redirect("order_success", order_id=order.id)
-
-    else:
-        order.status = "CANCELLED"
-        order.save()
-        return redirect("order_failed", order_id=order.id)
+    order = get_object_or_404(Order.objects.select_for_update(), pk=order_id, user=request.user)
+    if order.status == "PENDING":
+        result = request.POST.get("payment_result")
+        if result not in {"success", "fail"}:
+            return HttpResponseBadRequest("Choose a demo payment outcome.")
+        order.status = "COMPLETED" if result == "success" else "CANCELLED"
+        order.save(update_fields=["status"])
+    destination = "order_success" if order.status == "COMPLETED" else "order_failed"
+    return redirect(destination, order_id=order.pk)
 
 
 @login_required
@@ -145,6 +114,8 @@ def order_failed(request, order_id):
 
     order = get_object_or_404(Order, id=order_id, user=request.user)
 
+    if order.status != "CANCELLED":
+        return redirect("order_success", order_id=order_id)
     return render(request, "orders/order_failed.html", {
         "order": order
     })

@@ -60,5 +60,6 @@ class AccountViewsTestCase(TestCase):
         """Test user logout."""
         user = User.objects.create_user(username='testuser', password='testpass')
         self.client.login(username='testuser', password='testpass')
-        response = self.client.get(reverse('logout'))
+        self.assertEqual(self.client.get(reverse('logout')).status_code, 405)
+        response = self.client.post(reverse('logout'))
         self.assertRedirects(response, reverse('home'))

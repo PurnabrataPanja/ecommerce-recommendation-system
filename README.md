@@ -1,74 +1,43 @@
-# E-Commerce Recommendation System
+# ShopSmart | E-commerce recommendation system
 
-A production-ready e-commerce recommendation system built using:
-- Django
-- Machine Learning (TF-IDF, Cosine Similarity)
-- PostgreSQL
-- HTML, CSS, JavaScript
+ShopSmart is a Django storefront that helps shoppers find similar products using catalog text. Open a product to see its neighbors, compare results through the JSON API, or register a demo account and follow an order through simulated checkout.
 
-## Features
-- User authentication
-- Product search and filtering
-- Content-based recommendations
-- Shopping cart and checkout
-- Scalable backend architecture
+![ShopSmart catalog showing the coffee collection, category filters, prices in rupees and cart controls](docs/catalog.png)
 
-## Tech Stack
-- Backend: Django
-- ML: Scikit-learn, Pandas
-- Database: SQLite / PostgreSQL
-- Frontend: HTML, CSS, JS
+## Try it locally
 
-## Setup Instructions
+Use Python 3.13. From the repository root, create a virtual environment with `python -m venv .venv`. Activate it with `.\.venv\Scripts\Activate.ps1` on Windows or `source .venv/bin/activate` on macOS and Linux.
 
-1. **Clone the repository**
-   ```bash
-   git clone <repository-url>
-   cd ecommerce-recommendation-system
-   ```
+```sh
+python -m pip install -r requirements.txt
+python manage.py migrate
+python manage.py seed_demo
+python manage.py train_recommender
+python manage.py runserver
+```
 
-2. **Create virtual environment**
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
+Open [the local catalog](http://127.0.0.1:8000/) and search for **Ridge Daypack**. Its closest match in the sample catalog is **Summit Daypack**. Both descriptions mention hiking backpacks, padded straps and rain covers. You can also inspect the [local API response](http://127.0.0.1:8000/recommendations/api/recommend/?product=Ridge%20Daypack&top_n=3). Browsing and recommendations are public. Registration unlocks the cart, order history and simulated payment outcomes.
 
-3. **Install dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
+## How ranking works
 
-4. **Environment variables**
-   Create a `.env` file in the project root:
-   ```
-   DJANGO_SECRET_KEY=your-secret-key-here
-   DEBUG=True
-   ALLOWED_HOSTS=localhost,127.0.0.1
-   ```
+1. The training command combines the name, brand, category and description for each product and fits a scikit-learn TF-IDF vectorizer.
+2. It computes cosine similarity one product at a time using sparse vectors, excludes the source product and saves up to 20 matching IDs per product in a JSON index. Requests read those IDs in rank order.
+3. If a product has too few indexed neighbors, the service fills remaining slots by category, brand and rating. Retrain after changing the catalog.
 
-5. **Database setup**
-   ```bash
-   python manage.py migrate
-   ```
+The included 12 products are fictional and designed to exercise related-item discovery. Ranking uses catalog content. The project has no user-preference training data or benchmark measuring shopper satisfaction.
 
-6. **Load product data**
-   ```bash
-   python manage.py load_products
-   ```
+## Verification
 
-7. **Train recommendation model**
-   ```bash
-   python manage.py train_recommender
-   ```
+```sh
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test
+```
 
-8. **Run the server**
-   ```bash
-   python manage.py runserver
-   ```
+GitHub Actions tests against PostgreSQL, seeds and trains a clean catalog, checks a known recommendation, verifies production settings and audits Python dependencies. Local development uses SQLite. See the [checks workflow](.github/workflows/checks.yml).
 
-## API Endpoints
+## Deploy the demo
 
-- `GET /api/recommend/?product=<name>&top_n=<number>` - Get product recommendations
+The [Render Blueprint](render.yaml) defines a Django web service and PostgreSQL database. In the Render dashboard, choose **New → Blueprint**, connect this repository, select the branch containing `render.yaml`, and review the resource plans before deploying. The Blueprint generates a signing key, supplies the database connection, collects static files and seeds the demo at startup. See [Render's Django guide](https://render.com/docs/deploy-django).
 
-## Status
-🚧 Under active development
+Once Render reports a healthy deployment, open its assigned HTTPS URL. Check the catalog and the Ridge Daypack API example above on that host. Use that verified address in the repository's **About → Website** field and as the live-demo link on your résumé or LinkedIn. The GitHub repository can be shared separately as source code.

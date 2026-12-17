@@ -13,7 +13,7 @@ Use Python 3.13 and install `requirements.txt` in a virtual environment. Run the
 - `python manage.py train_recommender` regenerates the JSON neighbor index. Retrain after catalog changes.
 - `python manage.py runserver` starts the local SQLite demo.
 
-The optional TSV preparation script requires `requirements-data.txt`. Use `load_products` only against disposable data. It deletes existing products before opening the CSV.
+The optional TSV preparation script requires `requirements-data.txt`. Use `load_products` for a CSV import. Replacing an existing catalog requires `--replace` and deletes its cart entries. Use a disposable database or take a backup first.
 
 ## Style and testing
 

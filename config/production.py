@@ -1,3 +1,4 @@
+import base64
 import os
 
 from django.core.exceptions import ImproperlyConfigured
@@ -5,7 +6,12 @@ from django.core.exceptions import ImproperlyConfigured
 from .settings import *  # noqa: F403
 
 DEBUG = False
-SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+if os.getenv("RENDER_SIGNING_SEED"):
+    # Render supplies 32 random bytes in base64. Hex preserves those bytes and
+    # satisfies Django's minimum length check for the signing key.
+    SECRET_KEY = base64.b64decode(os.environ["RENDER_SIGNING_SEED"], validate=True).hex()
+else:
+    SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 if len(SECRET_KEY) < 50 or SECRET_KEY.startswith("django-insecure-"):
     raise ImproperlyConfigured("Supply a generated DJANGO_SECRET_KEY of at least 50 characters.")
 

@@ -11,7 +11,7 @@ services:
         value: 3.13.9
       - key: DJANGO_SETTINGS_MODULE
         value: config.production
-      - key: DJANGO_SECRET_KEY
+      - key: RENDER_SIGNING_SEED
         generateValue: true
       - key: DATABASE_URL
         fromDatabase:
@@ -21,3 +21,4 @@ services:
 databases:
   - name: shopsmart-db
     plan: free
+    ipAllowList: []

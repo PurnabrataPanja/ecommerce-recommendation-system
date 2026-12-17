@@ -32,12 +32,19 @@ jobs:
           python manage.py seed_demo
           python manage.py train_recommender
           python manage.py shell -c "from recommendations.services.recommender import recommend_by_name; assert recommend_by_name('Ridge Daypack', 1)[0].name == 'Summit Daypack'"
-      - name: Check production settings and static assets
+      - name: Check production settings and serve the demo through Gunicorn
         env:
           DJANGO_SETTINGS_MODULE: config.production
-          ALLOWED_HOSTS: demo.example.org
+          RENDER_EXTERNAL_HOSTNAME: demo.example.org
+          RENDER: 'true'
         run: |
-          export DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')"
+          export RENDER_SIGNING_SEED="$(python -c 'import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())')"
           python manage.py check --deploy --fail-level WARNING
           python manage.py collectstatic --noinput
+          gunicorn config.wsgi:application --bind 127.0.0.1:8000 &
+          trap 'kill "$!"' EXIT
+          curl --fail --silent --show-error --retry 10 --retry-connrefused \
+            -H 'Host: demo.example.org' -H 'X-Forwarded-Proto: https' \
+            'http://127.0.0.1:8000/recommendations/api/recommend/?product=Ridge%20Daypack&top_n=1' |
+            python -c "import json, sys; assert json.load(sys.stdin)['results'][0]['name'] == 'Summit Daypack'"
       - run: python -m pip_audit -r requirements-data.txt

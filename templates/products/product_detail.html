@@ -6,16 +6,11 @@
     <div class="row">
 
         <!-- LEFT COLUMN: PRODUCT IMAGE -->
-        <div class="col-lg-4 mb-4 text-center">
+        {% if product.image_url %}<div class="col-lg-4 mb-4 text-center">
 
-            {% if product.image_url %}
             <img src="{{ product.image_url }}" class="img-fluid rounded shadow-sm" alt="{{ product.name }}">
-            {% else %}
-            <img src="https://via.placeholder.com/400x400?text=No+Image" class="img-fluid rounded shadow-sm"
-                alt="No image">
-            {% endif %}
 
-        </div>
+        </div>{% endif %}
 
 
         <!-- MIDDLE COLUMN: PRODUCT DETAILS -->
@@ -32,8 +27,8 @@
             </div>
 
             <div class="mb-3">
-                ⭐ {{ product.rating }}
-                <small class="text-muted">({{ product.review_count }} reviews)</small>
+                {% if product.review_count %}⭐ {{ product.rating }}
+                <small class="text-muted">({{ product.review_count }} reviews)</small>{% else %}No reviews yet{% endif %}
             </div>
 
             <h3 class="text-dark mb-4">
@@ -62,7 +57,7 @@
                 </h4>
 
                 <div class="mb-3 text-success fw-semibold">
-                    In Stock
+                    Demo checkout
                 </div>
 
                 <!-- ✅ UPDATED QUANTITY FORM -->
@@ -83,10 +78,6 @@
                     </button>
                 </form>
 
-                <!-- Buy Now Button -->
-                <button class="btn btn-outline-dark w-100">
-                    Buy Now
-                </button>
 
             </div>
 
@@ -109,10 +100,6 @@
                         {% if item.image_url %}
                         <div class="image-wrapper mb-3">
                             <img src="{{ item.image_url }}" alt="{{ item.name }}">
-                        </div>
-                        {% else %}
-                        <div class="image-wrapper mb-3">
-                            <img src="https://via.placeholder.com/300x300?text=No+Image" alt="No image">
                         </div>
                         {% endif %}
                         <h6>

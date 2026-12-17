@@ -1,3 +1,5 @@
+from django import forms
+from django.core.exceptions import ValidationError
 from django.shortcuts import render, get_object_or_404
 from django.db.models import Q, Case, When, IntegerField
 from django.core.paginator import Paginator
@@ -45,24 +47,14 @@ def product_list_view(request):
         products = products.filter(category__icontains=selected_category)
 
     # PRICE FILTER
-    min_price = request.GET.get("min_price")
-    max_price = request.GET.get("max_price")
-
-    if min_price:
-        try:
-            min_price = float(min_price)
-            if min_price >= 0:
-                products = products.filter(price__gte=min_price)
-        except ValueError:
-            pass  # Ignore invalid input
-
-    if max_price:
-        try:
-            max_price = float(max_price)
-            if max_price >= 0:
-                products = products.filter(price__lte=max_price)
-        except ValueError:
-            pass  # Ignore invalid input
+    price_field = forms.DecimalField(min_value=0, max_digits=10, decimal_places=2)
+    for key, lookup in (("min_price", "price__gte"), ("max_price", "price__lte")):
+        if request.GET.get(key):
+            try:
+                value = price_field.clean(request.GET[key])
+            except ValidationError:
+                continue
+            products = products.filter(**{lookup: value})
 
     # PRIORITIZE PRODUCTS WITH IMAGES
     products = products.annotate(

@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
 
+<header class="catalog-header">
+    <h1>Product catalog</h1>
+    <p>Explore the collection or choose a product to find similar items.</p>
+    <a href="{% url 'recommend' %}">Find recommendations &rarr;</a>
+</header>
 <div class="row align-items-start">
 
     <!-- LEFT SIDEBAR -->
@@ -24,7 +29,7 @@
                         {% for cat in categories %}
                         {% if cat %}
                         <li>
-                            <a href="?category={{ cat }}"
+                            <a href="{% querystring category=cat page=None %}"
                                 class="text-decoration-none {% if selected_category == cat %}fw-bold text-dark{% endif %}">
                                 {{ cat }}
                             </a>
@@ -39,8 +44,9 @@
             <div class="card p-3 mb-4">
                 <h5 class="mb-3">Filter by Price</h5>
                 <form method="get">
-                    <input type="number" name="min_price" class="form-control mb-2" placeholder="Min Price">
-                    <input type="number" name="max_price" class="form-control mb-2" placeholder="Max Price">
+                    {% for key, val in request.GET.items %}{% if key == "category" or key == "sort" or key == "search" %}<input type="hidden" name="{{ key }}" value="{{ val }}">{% endif %}{% endfor %}
+                    <input type="number" min="0" step=".01" name="min_price" value="{{ request.GET.min_price }}" class="form-control mb-2" aria-label="Minimum price" placeholder="Min Price">
+                    <input type="number" min="0" step=".01" name="max_price" value="{{ request.GET.max_price }}" class="form-control mb-2" aria-label="Maximum price" placeholder="Max Price">
                     <button type="submit" class="btn btn-dark w-100">Apply</button>
                 </form>
             </div>
@@ -49,9 +55,9 @@
             <div class="card p-3">
                 <h5 class="mb-3">Sort</h5>
                 <ul class="list-unstyled mb-0">
-                    <li><a href="?sort=price_low" class="text-decoration-none">Price: Low → High</a></li>
-                    <li><a href="?sort=price_high" class="text-decoration-none">Price: High → Low</a></li>
-                    <li><a href="?sort=rating" class="text-decoration-none">Top Rated</a></li>
+                    <li><a href="{% querystring sort='price_low' page=None %}" class="text-decoration-none">Price: Low → High</a></li>
+                    <li><a href="{% querystring sort='price_high' page=None %}" class="text-decoration-none">Price: High → Low</a></li>
+                    <li><a href="{% querystring sort='rating' page=None %}" class="text-decoration-none">Top Rated</a></li>
                 </ul>
             </div>
 
@@ -73,16 +79,12 @@
 
                         <a href="{% url 'product_detail' product.id %}" class="text-decoration-none text-dark">
 
-                            <div class="image-wrapper mb-3">
-                                {% if product.image_url %}
+                            {% if product.image_url %}
                                 <div class="image-wrapper mb-3">
-                                    <img src="{{ product.image_url|default:'' }}" alt="{{ product.name }}"
-                                        onerror="this.onerror=null; this.src='https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSJSulzHFd9nCoKCX0vDuRdTPgpiQSc-qJM6qj1Aq9saZ_gHz-ThBCy8Wg&s';">
+                                    <img loading="lazy" src="{{ product.image_url }}" alt="{{ product.name }}">
                                 </div>
-                                {% else %}
-                                <img src="https://via.placeholder.com/300x300?text=No+Image" alt="No image">
-                                {% endif %}
-                            </div>
+                            {% endif %}
+                            <small class="catalog-category">{{ product.category }}</small>
 
                             <h6 class="mb-3" style="min-height: 48px;">
                                 {{ product.name|truncatechars:45 }}
@@ -91,13 +93,14 @@
                         </a>
 
                         <div class="mt-auto">
+                            <p class="catalog-description">{{ product.description|truncatewords:18 }}</p>
 
                             <div class="price mb-1">
                                 ₹ {{ product.price }}
                             </div>
 
                             <div class="rating mb-3">
-                                ⭐ {{ product.rating }}
+                                {% if product.review_count %}⭐ {{ product.rating }}{% endif %}
                             </div>
 
                             <form method="post" action="{% url 'add_to_cart' product.id %}">{% csrf_token %}
@@ -110,6 +113,7 @@
 
                 </div>
             </div>
+            {% empty %}<p>No products match your filters. <a href="{% url 'product_list' %}">View all products</a>.</p>
             {% endfor %}
 
         </div>
